@@ -39,6 +39,8 @@ data class ServerConfig(
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
+const val DEFAULT_UPDATE_URL = "https://github.com/dartmoordunbar/googleheadend/releases/latest/download/update.json"
+
 class SettingsStore(private val context: Context) {
     private object K {
         val HOST = stringPreferencesKey("host")
@@ -80,7 +82,10 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[K.START_IN_LIVE] = enabled }
     }
 
-    val updateUrl: Flow<String> = context.dataStore.data.map { it[K.UPDATE_URL].orEmpty() }.distinctUntilChanged()
+    /** Where the app looks for updates; defaults to the latest GitHub release. */
+    val updateUrl: Flow<String> = context.dataStore.data
+        .map { it[K.UPDATE_URL]?.takeIf { url -> url.isNotBlank() } ?: DEFAULT_UPDATE_URL }
+        .distinctUntilChanged()
     suspend fun setUpdateUrl(url: String) {
         context.dataStore.edit { it[K.UPDATE_URL] = url.trim() }
     }
