@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+dist/
+# Signing keys never go in the repo (stored as a GitHub secret for CI).
+keystore/
+*.keystore
+*.jks
