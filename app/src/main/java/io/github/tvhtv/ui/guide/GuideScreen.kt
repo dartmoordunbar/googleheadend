@@ -130,7 +130,7 @@ fun GuideScreen(
     val gridFocus = remember { FocusRequester() }
     if (isOverlay) {
         LaunchedEffect(Unit) { runCatching { gridFocus.requestFocus() } }
-        BackHandler(enabled = dialogEvent == null) { onClose?.invoke() }
+        BackHandler(enabled = dialogEvent == null) { onClose() }
     }
     val scope = rememberCoroutineScope()
 

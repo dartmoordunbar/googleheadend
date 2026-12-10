@@ -1,5 +1,6 @@
 package io.github.tvhtv.tif
 
+import android.annotation.SuppressLint
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -31,6 +32,9 @@ import java.io.File
  * Half-watched recordings in Google TV's "Continue watching" row (Watch Next).
  * Google TV decides which apps' entries it actually shows.
  */
+// tvprovider's builder/getter methods live on a library-restricted base class; calling them is
+// the documented usage, but lint flags it (known false positive).
+@SuppressLint("RestrictedApi")
 object WatchNext {
     private const val TAG = "WatchNext"
 

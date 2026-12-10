@@ -184,6 +184,7 @@ class HtspSubscription(
 }
 
 /** Bounded-ish blocking byte queue between the HTSP reader thread and ExoPlayer's loader. */
+@OptIn(UnstableApi::class)
 internal class PacketQueue(val generation: Int) {
     private val chunks = LinkedBlockingDeque<ByteArray>()
     @Volatile private var finished = false
