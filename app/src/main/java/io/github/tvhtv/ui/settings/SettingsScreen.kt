@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
@@ -46,7 +48,9 @@ fun SettingsScreen(onEditServer: () -> Unit) {
     var profiles by remember { mutableStateOf<List<String>>(emptyList()) }
     var profileError by remember { mutableStateOf<String?>(null) }
 
+    val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
+        runCatching { firstFocus.requestFocus() }
         try {
             profiles = app.repo.requireApi().profiles()
         } catch (e: Exception) {
@@ -58,9 +62,11 @@ fun SettingsScreen(onEditServer: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Text("Settings", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(4.dp))
         Section("Server")
         Text(config?.let { it.baseUrl + if (it.username.isNotBlank()) "  (user: ${it.username})" else "" } ?: "Not configured")
-        Button(onClick = onEditServer) { Text("Change server") }
+        Button(onClick = onEditServer, modifier = Modifier.focusRequester(firstFocus)) { Text("Change server") }
 
         Spacer(Modifier.height(8.dp))
         Section("Start-up")

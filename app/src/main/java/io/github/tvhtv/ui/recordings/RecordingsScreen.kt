@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,7 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,7 +55,13 @@ import kotlinx.coroutines.launch
 private val KINDS = listOf("finished" to "Recorded", "upcoming" to "Scheduled", "failed" to "Failed")
 
 @Composable
-fun RecordingsScreen(onPlay: (uuid: String, title: String, resume: Boolean) -> Unit) {
+fun RecordingsScreen(
+    onPlay: (uuid: String, title: String, resume: Boolean) -> Unit,
+    /** Attached to the selected Recorded/Scheduled/Failed tab, so the main tab row can ▼ to it. */
+    entryFocus: FocusRequester = remember { FocusRequester() },
+    /** Where ▲ from the Recorded/Scheduled/Failed row goes (the main Recordings tab). */
+    upFocus: FocusRequester = FocusRequester.Default,
+) {
     val repo = LocalContext.current.app.repo
     var kind by rememberSaveable { mutableIntStateOf(0) }
     var entries by remember { mutableStateOf<List<DvrEntry>?>(null) }
@@ -74,15 +80,19 @@ fun RecordingsScreen(onPlay: (uuid: String, title: String, resume: Boolean) -> U
     }
 
     Column(Modifier.fillMaxSize()) {
-        // Entering the row from above lands on the selected tab ("Recorded" at first),
-        // not whichever tab happens to be geometrically closest.
+        // Focus enters this row via explicit requesters (▼ from the main tab, ▲ from the first
+        // list item): geometric search tends to skip it because it's narrow and left-aligned.
         val tabFocus = remember { List(KINDS.size) { FocusRequester() } }
-        TabRow(
-            selectedTabIndex = kind,
-            modifier = Modifier.focusRestorer(tabFocus[kind]),
-        ) {
+        TabRow(selectedTabIndex = kind) {
             KINDS.forEachIndexed { i, (_, label) ->
-                Tab(selected = i == kind, onFocus = { kind = i }, modifier = Modifier.focusRequester(tabFocus[i])) {
+                Tab(
+                    selected = i == kind,
+                    onFocus = { kind = i },
+                    modifier = Modifier
+                        .focusRequester(tabFocus[i])
+                        .focusProperties { up = upFocus }
+                        .then(if (i == kind) Modifier.focusRequester(entryFocus) else Modifier),
+                ) {
                     Text(label, Modifier.padding(horizontal = 14.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
                 }
             }
@@ -98,8 +108,9 @@ fun RecordingsScreen(onPlay: (uuid: String, title: String, resume: Boolean) -> U
                     contentPadding = PaddingValues(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    items(list, key = { it.uuid }) { e ->
+                    itemsIndexed(list, key = { _, e -> e.uuid }) { index, e ->
                         ListItem(
+                            modifier = if (index == 0) Modifier.focusProperties { up = tabFocus[kind] } else Modifier,
                             selected = false,
                             onClick = { action = e },
                             headlineContent = {

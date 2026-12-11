@@ -7,7 +7,9 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import kotlinx.coroutines.flow.first
 import androidx.navigation.compose.NavHost
@@ -28,6 +31,7 @@ import io.github.tvhtv.app
 import io.github.tvhtv.ui.main.MainScreen
 import io.github.tvhtv.ui.player.LivePlayerScreen
 import io.github.tvhtv.ui.player.RecordingPlayerScreen
+import io.github.tvhtv.ui.settings.SettingsScreen
 import io.github.tvhtv.ui.setup.SetupScreen
 
 class MainActivity : ComponentActivity() {
@@ -78,6 +82,7 @@ private fun ComponentActivity.preferBroadcastRefreshRate() {
 private object Routes {
     const val SETUP = "setup"
     const val MAIN = "main"
+    const val SETTINGS = "settings"
     const val LIVE = "live/{uuid}"
     const val REC = "rec/{uuid}?title={title}&resume={resume}"
 }
@@ -130,8 +135,13 @@ private fun AppNav(pendingLink: Uri?, onLinkHandled: () -> Unit, coldStart: Bool
                 onPlayRecording = { uuid, title, resume ->
                     nav.navigate("rec/$uuid?title=${Uri.encode(title)}&resume=$resume")
                 },
-                onEditServer = { nav.navigate(Routes.SETUP) },
+                onOpenSettings = { nav.navigate(Routes.SETTINGS) },
             )
+        }
+        composable(Routes.SETTINGS) {
+            Box(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp)) {
+                SettingsScreen(onEditServer = { nav.navigate(Routes.SETUP) })
+            }
         }
         composable(Routes.LIVE) { entry ->
             LivePlayerScreen(
