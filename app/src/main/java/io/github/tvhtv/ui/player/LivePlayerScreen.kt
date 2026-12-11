@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
@@ -548,9 +549,17 @@ private fun ChannelListPanel(
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (startIndex - 3).coerceAtLeast(0))
     val currentItem = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { currentItem.requestFocus() } }
+    // The details panel follows the highlighted channel, but waits for scrolling to pause
+    // so holding ▼ through the list doesn't make it flicker.
+    var highlighted by remember { mutableStateOf(currentUuid) }
+    var shown by remember { mutableStateOf(currentUuid) }
+    LaunchedEffect(highlighted) {
+        if (highlighted != shown) { delay(300); shown = highlighted }
+    }
 
+    Row(modifier.fillMaxHeight()) {
     Box(
-        modifier
+        Modifier
             .fillMaxHeight()
             .width(480.dp)
             .background(Color.Black.copy(alpha = 0.85f))
@@ -568,9 +577,59 @@ private fun ChannelListPanel(
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
                     supportingContent = now?.let { { Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                    modifier = if (i == startIndex) Modifier.focusRequester(currentItem) else Modifier,
+                    modifier = (if (i == startIndex) Modifier.focusRequester(currentItem) else Modifier)
+                        .onFocusChanged { if (it.isFocused) highlighted = ch.uuid },
                 )
             }
+        }
+    }
+    channels.firstOrNull { it.uuid == shown }?.let { ch ->
+        ChannelDetails(api, ch, epg[ch.uuid])
+    }
+    }
+}
+
+/** Now/next for the channel highlighted in the channel list, shown beside it. */
+@Composable
+private fun ChannelDetails(api: TvhApi, channel: Channel, events: List<EpgEvent>?) {
+    val (now, next) = nowNext(events)
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(640.dp)
+            .background(Color.Black.copy(alpha = 0.75f))
+            .padding(horizontal = 32.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ChannelLogo(api, channel, 56.dp)
+            Spacer(Modifier.width(16.dp))
+            Text(
+                listOf(channel.displayNumber, channel.name).filter { it.isNotBlank() }.joinToString("  "),
+                style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (now == null) {
+            Text("No programme information", style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Text(now.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(fmtRange(now.start, now.stop), style = MaterialTheme.typography.labelLarge)
+                val frac = (nowSec() - now.start).toFloat() / (now.stop - now.start).coerceAtLeast(1)
+                ProgressBar(frac, Modifier.weight(1f))
+                val minsLeft = ((now.stop - nowSec()) / 60).coerceAtLeast(0)
+                Text("$minsLeft min left", style = MaterialTheme.typography.labelLarge)
+            }
+            if (now.bestDescription.isNotBlank()) {
+                Text(now.bestDescription, style = MaterialTheme.typography.bodyMedium, maxLines = 9, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (next != null) {
+            Spacer(Modifier.weight(1f))
+            Text(
+                "Next  ${fmtRange(next.start, next.stop)}  ${next.title}",
+                style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
