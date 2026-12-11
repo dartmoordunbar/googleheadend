@@ -58,9 +58,9 @@ done
 
 ## Releases and self-update
 
-Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`, which builds a signed APK and
-publishes a GitHub release containing `live-tv.apk` and `update.json`
-(versionCode = X·10000 + Y·100 + Z).
+Releases are built locally: `tools/release-github.sh X.Y.Z` builds a signed APK and publishes
+a GitHub release `vX.Y.Z` containing `live-tv.apk` and `update.json`
+(versionCode = X·10000 + Y·100 + Z). Commit and push `main` first.
 
 In the app, **Settings → Updates → Update URL**:
 
@@ -78,7 +78,6 @@ Updates only install if they're signed with the same key as the installed app. T
 **not** in this repository:
 
 - Locally: `keystore/live-tv.keystore` (git-ignored). **Back it up.**
-- CI: the `KEYSTORE_BASE64` repository secret (`base64 -w0 keystore/live-tv.keystore`).
 
 Without the key, release builds fall back to the debug key and can't update existing installs.
 
@@ -94,5 +93,5 @@ app/src/main/java/io/github/tvhtv/
   tif/           Continue watching (Watch Next), legacy cleanup
   dream/         clock screensaver
   update/        self-updater
-tools/           UI benchmark, publish-update script
+tools/           UI benchmark, release scripts
 ```
