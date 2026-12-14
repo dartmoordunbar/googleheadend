@@ -2,7 +2,7 @@ package io.github.tvhtv.ui.guide
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -72,7 +73,9 @@ fun ProgrammeDialog(
 
     LaunchedEffect(Unit) { runCatching { firstButton.requestFocus() } }
 
-    Dialog(onDismissRequest = onDismiss) {
+    // The platform default dialog width is narrower than 720dp on a TV, which squeezed the
+    // last button in the row below; let the dialog take the width we ask for.
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(shape = RoundedCornerShape(16.dp), modifier = Modifier.width(720.dp)) {
             Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(current.title, style = MaterialTheme.typography.headlineSmall)
@@ -94,7 +97,13 @@ fun ProgrammeDialog(
                     maxLines = 8, overflow = TextOverflow.Ellipsis)
                 message?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+                // FlowRow, not Row: with five buttons a Row squeezes the last one until its label
+                // wraps; a FlowRow moves it to a second line instead.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(top = 8.dp),
+                ) {
                     if (isOnNow) {
                         Button(onClick = { onWatch(current.channelUuid) }, modifier = Modifier.focusRequester(firstButton)) { Text("Watch") }
                     }
