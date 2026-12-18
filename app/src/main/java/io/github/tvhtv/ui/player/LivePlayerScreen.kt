@@ -156,6 +156,7 @@ private fun LivePlayer(api: TvhApi, startUuid: String, onExit: () -> Unit) {
     }
 
     fun tune(uuid: String) {
+        if (stopped) return
         val ch = channels.firstOrNull { it.uuid == uuid } ?: Channel(uuid = uuid)
         tuneJob?.cancel()
         if (!useHtsp) { tuneHttp(uuid); return }
@@ -181,7 +182,15 @@ private fun LivePlayer(api: TvhApi, startUuid: String, onExit: () -> Unit) {
             }
             override fun onTracksChanged(t: Tracks) { tracks = t }
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_READY) { errorText = null; retries = 0 }
+                when (state) {
+                    Player.STATE_IDLE, Player.STATE_BUFFERING -> Unit
+                    Player.STATE_READY -> { errorText = null; retries = 0 }
+                    Player.STATE_ENDED -> if (!stopped && tuneJob?.isActive != true) {
+                        // A closed HTSP socket drains the queue as EOF, without a player error.
+                        errorText = "Live stream ended"
+                        errorCount++
+                    }
+                }
             }
         }
         player.addListener(listener)
@@ -196,7 +205,12 @@ private fun LivePlayer(api: TvhApi, startUuid: String, onExit: () -> Unit) {
     DisposableEffect(lifecycleOwner) {
         val obs = LifecycleEventObserver { _, e ->
             when (e) {
-                Lifecycle.Event.ON_STOP -> { htsp.stop(); player.stop(); stopped = true }
+                Lifecycle.Event.ON_STOP -> {
+                    stopped = true
+                    tuneJob?.cancel()
+                    htsp.stop()
+                    player.stop()
+                }
                 Lifecycle.Event.ON_START -> if (stopped) { stopped = false; tuneNonce++ }
                 else -> {}
             }
@@ -219,8 +233,8 @@ private fun LivePlayer(api: TvhApi, startUuid: String, onExit: () -> Unit) {
         app.settings.setLastChannel(currentUuid)
     }
 
-    LaunchedEffect(errorCount) {
-        if (errorCount > 0 && retries < 3) {
+    LaunchedEffect(errorCount, currentUuid, tuneNonce, stopped, errorText) {
+        if (!stopped && errorText != null && retries < 3) {
             delay(2500)
             retries++
             tune(currentUuid)

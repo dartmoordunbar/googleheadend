@@ -4,7 +4,7 @@ import android.util.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
@@ -74,7 +74,8 @@ class HtspConnection(
             throw HtspException("HTSP login refused: check the username/password and that the user has HTSP streaming rights")
         }
         call(HtsMsg.of("method" to "enableAsyncMetadata"))
-        withTimeout(20_000) { syncComplete.await() }
+        withTimeoutOrNull(20_000) { syncComplete.await() }
+            ?: throw HtspException("HTSP channel sync timed out")
         Log.i(TAG, "channel map ready: ${channelIds.size} channels")
     }
 
@@ -102,7 +103,8 @@ class HtspConnection(
         pending[s] = reply
         send(msg)
         val r = try {
-            withTimeout(timeoutMs) { reply.await() }
+            withTimeoutOrNull(timeoutMs) { reply.await() }
+                ?: throw HtspException("HTSP request timed out")
         } finally {
             pending.remove(s)
         }
@@ -130,6 +132,7 @@ class HtspConnection(
         isClosed = true
         runCatching { socket.close() }
         writer.shutdown()
+        syncComplete.completeExceptionally(HtspException("HTSP connection closed"))
         pending.values.forEach { it.completeExceptionally(HtspException("HTSP connection closed")) }
         subscriptions.values.forEach { it(HtsMsg.of("method" to "subscriptionStop", "status" to "Connection closed")) }
     }

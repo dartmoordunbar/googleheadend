@@ -12,7 +12,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
 
@@ -72,7 +72,8 @@ class HtspSubscription(
         val reply = conn.call(request)
         timeshiftPeriod = reply.int("timeshiftPeriod") ?: 0
         Log.i(TAG, "subscribed #$id to channel $channelId, timeshift ${timeshiftPeriod}s, profile ${profile ?: "default"}")
-        withTimeout(15_000) { started.await() }
+        withTimeoutOrNull(15_000) { started.await() }
+            ?: throw HtspException("HTSP subscription start timed out")
     }
 
     fun stop() {
