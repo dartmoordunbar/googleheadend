@@ -40,7 +40,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -440,10 +444,10 @@ private fun LivePlayer(api: TvhApi, startUuid: String, onExit: () -> Unit) {
             }
         }
         if (source == LiveSource.SATELLITE && errorText == null) {
-            Text(
-                if (offline) "Direct satellite • Live only" else "Direct satellite • Retry Tvheadend on next channel change",
-                color = Color(0xFFFFC857),
-                modifier = Modifier.align(Alignment.TopStart).padding(24.dp).background(Color.Black.copy(alpha = 0.8f)).padding(8.dp),
+            Box(
+                Modifier.align(Alignment.TopStart).padding(24.dp)
+                    .size(6.dp).background(Color.Yellow, CircleShape)
+                    .semantics { contentDescription = "Direct satellite" },
             )
         }
         val problem = errorText ?: serverStatus.takeIf { source == LiveSource.HTSP }

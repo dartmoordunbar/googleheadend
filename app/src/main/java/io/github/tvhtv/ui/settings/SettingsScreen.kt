@@ -1,5 +1,14 @@
 package io.github.tvhtv.ui.settings
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -110,10 +119,10 @@ fun SettingsScreen(onEditServer: () -> Unit) {
         )
         // Button below the field: on a remote, ◀/▶ inside a text field move the cursor.
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            androidx.compose.material3.OutlinedTextField(
-                value = urlField, onValueChange = { urlField = it }, singleLine = true,
-                label = { androidx.compose.material3.Text("Update URL") },
-                modifier = Modifier.width(560.dp).dpadFocusEscape(),
+            SettingsField(
+                value = urlField, onValueChange = { urlField = it },
+                label = "Update URL",
+                modifier = Modifier.width(560.dp),
             )
             Button(onClick = {
                 scope.launch { app.settings.setUpdateUrl(urlField); Updater.check(urlField.trim()) }
@@ -156,10 +165,10 @@ private fun SatelliteSettings(saved: String) {
     Section("Satellite backup")
     Text(if (enabled) "Automatic fallback • $status" else "Off • Enter a minisatip host to enable fallback")
     Text("Uses a free tuner on source 1. Live channels only, without recording or rewind.", style = MaterialTheme.typography.bodySmall)
-    androidx.compose.material3.OutlinedTextField(
-        value = address, onValueChange = { address = it; result = "" }, singleLine = true,
-        label = { androidx.compose.material3.Text("DIGIBIT host or host:port (default 8080)") },
-        modifier = Modifier.width(520.dp).dpadFocusEscape(),
+    SettingsField(
+        value = address, onValueChange = { address = it; result = "" },
+        label = "DIGIBIT host or host:port (default 8080)",
+        modifier = Modifier.width(520.dp),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(enabled = valid && !busy, onClick = {
@@ -199,4 +208,42 @@ private fun SatelliteSettings(saved: String) {
         }) { Text("Test satellite backup") }
     }
     if (result.isNotBlank()) Text(result, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun SettingsField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier,
+) {
+    var editing by remember { mutableStateOf(false) }
+    val interactions = remember { MutableInteractionSource() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(interactions) {
+        interactions.interactions.collect {
+            if (it is PressInteraction.Release) editing = true
+        }
+    }
+    androidx.compose.material3.OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { androidx.compose.material3.Text(label) },
+        singleLine = true,
+        readOnly = !editing,
+        interactionSource = interactions,
+        modifier = modifier.dpadFocusEscape()
+            .onFocusChanged { if (!it.isFocused) editing = false }
+            .onPreviewKeyEvent { event ->
+                when (event.key) {
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                        if (event.type == KeyEventType.KeyUp) {
+                            if (editing) keyboard?.show() else editing = true
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            },
+    )
 }
