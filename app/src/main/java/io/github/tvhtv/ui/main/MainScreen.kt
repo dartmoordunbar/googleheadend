@@ -56,6 +56,7 @@ fun MainScreen(
 
     Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp)) {
         val context = LocalContext.current
+        val offline by context.app.repo.offline.collectAsState()
         val updateState by Updater.state.collectAsState()
         LaunchedEffect(Unit) {
             val url = context.app.settings.updateUrl.first()
@@ -74,7 +75,7 @@ fun MainScreen(
                                 // then OK. ▶ past the last tab doesn't reach it.
                                 up = settingsFocus
                                 if (i == tabs.lastIndex) right = FocusRequester.Cancel
-                                if (i == RECORDINGS) down = recordingsEntry
+                                if (i == RECORDINGS && !offline) down = recordingsEntry
                             },
                     ) {
                         Text(title, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
@@ -103,13 +104,14 @@ fun MainScreen(
                 Text("⚙ Settings", style = MaterialTheme.typography.labelMedium)
             }
         }
+        if (offline) Text("Tvheadend offline • Cached guide • Recordings unavailable", color = Accent)
         Spacer(Modifier.height(16.dp))
         Box(Modifier.fillMaxSize()) {
             when (selected) {
                 0 -> ChannelsScreen(onWatch)
                 1 -> GuideScreen(onWatch)
                 2 -> SearchScreen(onWatch)
-                else -> RecordingsScreen(onPlayRecording, recordingsEntry, upFocus = tabFocus[RECORDINGS])
+                else -> if (offline) Text("Recordings require Tvheadend") else RecordingsScreen(onPlayRecording, recordingsEntry, upFocus = tabFocus[RECORDINGS])
             }
         }
     }

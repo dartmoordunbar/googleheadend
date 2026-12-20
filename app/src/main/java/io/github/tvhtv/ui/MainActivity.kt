@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +92,20 @@ private object Routes {
 @Composable
 private fun AppNav(pendingLink: Uri?, onLinkHandled: () -> Unit, coldStart: Boolean) {
     val app = LocalContext.current.app
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            app.repo.api.collectLatest { api ->
+                if (api == null) return@collectLatest
+                if (api.config.satellite.isNotBlank()) {
+                    app.repo.monitor(api)
+                } else if (app.repo.channels.value.isNotEmpty()) {
+                    // A cached lineup is immediately usable, but still needs a refresh.
+                    runCatching { app.repo.sync(api) }
+                }
+            }
+        }
+    }
     var start by remember { mutableStateOf<String?>(null) }
     var autoLiveChannel by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {

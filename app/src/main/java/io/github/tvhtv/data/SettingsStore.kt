@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
+private fun defaultSatellite(host: String) =
+    if (host == "192.168.0.5") "192.168.0.137:8080" else ""
+
 data class ServerConfig(
     val host: String,
     val port: Int = 9981,
@@ -22,6 +25,7 @@ data class ServerConfig(
     val password: String = "",
     val profile: String = "pass",
     val htspPort: Int = 9982,
+    val satellite: String = defaultSatellite(host),
 ) {
     val isValid: Boolean get() = host.isNotBlank() && port in 1..65535
 
@@ -32,9 +36,9 @@ data class ServerConfig(
             return "$scheme://${host.trim()}:$port$root/"
         }
 
-    /** Same server + credentials (ignores the streaming profile). */
+    /** Same server + credentials (ignores profile and fallback preferences). */
     fun sameServer(other: ServerConfig?): Boolean =
-        other != null && copy(profile = "") == other.copy(profile = "")
+        other != null && copy(profile = "", satellite = "") == other.copy(profile = "", satellite = "")
 }
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -43,6 +47,7 @@ const val DEFAULT_UPDATE_URL = "https://github.com/dartmoordunbar/googleheadend/
 
 class SettingsStore(private val context: Context) {
     private object K {
+        val SATELLITE = stringPreferencesKey("satellite")
         val HOST = stringPreferencesKey("host")
         val PORT = intPreferencesKey("port")
         val HTTPS = booleanPreferencesKey("https")
@@ -62,6 +67,7 @@ class SettingsStore(private val context: Context) {
 
     suspend fun save(c: ServerConfig) {
         context.dataStore.edit { p ->
+            if (p[K.HOST] != c.host.trim()) p.remove(K.SATELLITE)
             p[K.HOST] = c.host.trim()
             p[K.PORT] = c.port
             p[K.HTTPS] = c.https
@@ -71,6 +77,10 @@ class SettingsStore(private val context: Context) {
             p[K.PROFILE] = c.profile
             p[K.HTSP_PORT] = c.htspPort
         }
+    }
+
+    suspend fun setSatellite(address: String) {
+        context.dataStore.edit { it[K.SATELLITE] = address.trim() }
     }
 
     suspend fun setProfile(profile: String) {
@@ -110,6 +120,7 @@ class SettingsStore(private val context: Context) {
         val host = this[K.HOST] ?: return null
         return ServerConfig(
             host = host,
+            satellite = this[K.SATELLITE] ?: defaultSatellite(host),
             port = this[K.PORT] ?: 9981,
             https = this[K.HTTPS] ?: false,
             webroot = this[K.WEBROOT] ?: "",

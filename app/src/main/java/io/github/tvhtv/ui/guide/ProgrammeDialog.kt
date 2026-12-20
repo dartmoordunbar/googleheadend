@@ -50,6 +50,7 @@ fun ProgrammeDialog(
 ) {
     val context = LocalContext.current
     val repo = context.app.repo
+    val offline by repo.offline.collectAsState()
     val channels by repo.channels.collectAsState()
     val reminders by Reminders.all(context).collectAsState()
     val scope = rememberCoroutineScope()
@@ -108,7 +109,9 @@ fun ProgrammeDialog(
                         Button(onClick = { onWatch(current.channelUuid) }, modifier = Modifier.focusRequester(firstButton)) { Text("Watch") }
                     }
                     val recModifier = if (isOnNow) Modifier else Modifier.focusRequester(firstButton)
-                    if (!current.isRecordingScheduled) {
+                    if (offline) {
+                        Text("DVR offline")
+                    } else if (!current.isRecordingScheduled) {
                         Button(onClick = {
                             act {
                                 val uuid = repo.requireApi().recordEvent(current.eventId)
@@ -146,9 +149,9 @@ fun ProgrammeDialog(
                                 Reminders.add(context, current, currentChannelName)
                                 message = "We'll remind you a minute before it starts"
                             }
-                        }) { Text(if (hasReminder) "Cancel reminder" else "Remind me") }
+                        }, modifier = if (offline) recModifier else Modifier) { Text(if (hasReminder) "Cancel reminder" else "Remind me") }
                     }
-                    OutlinedButton(onClick = {
+                    OutlinedButton(enabled = !offline, onClick = {
                         showOthers = !showOthers
                         if (showOthers && others == null) act {
                             others = repo.requireApi().searchEpg(current.title, limit = 50)

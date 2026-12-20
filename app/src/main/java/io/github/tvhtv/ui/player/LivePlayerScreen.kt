@@ -98,6 +98,12 @@ import io.github.tvhtv.ui.LoadingBox
 import io.github.tvhtv.ui.RecordRed
 import io.github.tvhtv.ui.fmtClock
 import io.github.tvhtv.ui.fmtRange
+import io.github.tvhtv.data.Satellite
+import io.github.tvhtv.data.LiveSource
+import io.github.tvhtv.data.nextSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -115,6 +121,7 @@ fun LivePlayerScreen(startUuid: String, onExit: () -> Unit) {
 }
 
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 private fun LivePlayer(api: TvhApi, startUuid: String, onExit: () -> Unit) {
     val context = LocalContext.current
     val app = context.app
@@ -135,8 +142,6 @@ private fun LivePlayer(api: TvhApi, startUuid: String, onExit: () -> Unit) {
     var channelsReady by remember { mutableStateOf(false) }
     var tuneNonce by remember { mutableIntStateOf(0) }
 
-    // HTSP (with server timeshift) is preferred; HTTP streaming is the fallback.
-    var useHtsp by remember { mutableStateOf(true) }
     var htspNotice by remember { mutableStateOf<String?>(null) }
     var timeshift by remember { mutableStateOf<TimeshiftUi?>(null) }
 
@@ -148,29 +153,75 @@ private fun LivePlayer(api: TvhApi, startUuid: String, onExit: () -> Unit) {
     var okDown by remember { mutableStateOf(false) }
     var tuneJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
-    fun tuneHttp(uuid: String) {
-        htsp.stop()
-        player.setMediaItem(MediaItem.fromUri(api.liveUrl(uuid)))
-        player.prepare()
-        player.playWhenReady = true
-    }
+    val offline by repo.offline.collectAsState()
+    var source by remember { mutableStateOf(LiveSource.HTSP) }
+    var buffering by remember { mutableStateOf(false) }
 
-    fun tune(uuid: String) {
+    fun tune(uuid: String, retry: Boolean = false) {
         if (stopped) return
         val ch = channels.firstOrNull { it.uuid == uuid } ?: Channel(uuid = uuid)
+        val address = api.config.satellite
+        val service = repo.service(uuid)?.takeIf { address.isNotBlank() }
+        val previous = source
         tuneJob?.cancel()
-        if (!useHtsp) { tuneHttp(uuid); return }
+        htsp.stop()
+        player.stop()
+        player.clearMediaItems()
+        htspNotice = null
         tuneJob = scope.launch {
             try {
-                htsp.tune(ch)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                // A newer channel change replaced this one: not an HTSP failure.
+                if (address.isNotBlank() && repo.offline.value && service == null) {
+                    error("No satellite mapping for this channel. Sync in Settings when Tvheadend returns.")
+                }
+                source = nextSource(repo.offline.value, service != null, previous.takeIf { retry })
+                if (source == LiveSource.HTSP) {
+                    try {
+                        htsp.tune(ch)
+                        return@launch
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w("LivePlayer", "HTSP unavailable: ${e.message}")
+                        htsp.stop()
+                        source = if (service != null && repo.offline.value) LiveSource.SATELLITE else LiveSource.HTTP
+                    }
+                }
+                if (source == LiveSource.SATELLITE) {
+                    val url = Satellite.resolve(address, checkNotNull(service))
+                    val factory = OkHttpDataSource.Factory(Satellite.client)
+                    val media = ProgressiveMediaSource.Factory(factory)
+                        .createMediaSource(MediaItem.fromUri(url))
+                    player.setMediaSource(media)
+                } else {
+                    htspNotice = "Playing over HTTP. Pause and rewind unavailable."
+                    player.setMediaItem(MediaItem.fromUri(api.liveUrl(uuid)))
+                }
+                player.prepare()
+                player.playWhenReady = true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.w("LivePlayer", "HTSP unavailable, falling back to HTTP: ${e.message}")
-                useHtsp = false
-                htspNotice = "Pause/rewind unavailable — ${e.message ?: "HTSP connection failed"}"
-                tuneHttp(uuid)
+                errorText = e.message ?: "Could not tune channel"
+                if (service == null) retries = 3
+                errorCount++
             }
+        }
+    }
+
+    // During cold start the health check may finish while an HTSP socket is still connecting.
+    LaunchedEffect(offline) {
+        if (offline && !stopped && channelsReady && source != LiveSource.SATELLITE &&
+            repo.service(currentUuid) != null && tuneJob?.isActive == true
+        ) tune(currentUuid)
+    }
+
+    // A silent socket can remain open after network loss. Leave normal channel startup alone.
+    LaunchedEffect(buffering, source, currentUuid, stopped, offline, tuneNonce) {
+        if (!buffering || stopped || api.config.satellite.isBlank()) return@LaunchedEffect
+        delay(if (offline) 5000 else 15_000)
+        if (player.playbackState == Player.STATE_BUFFERING && repo.service(currentUuid) != null) {
+            errorText = "Live stream stalled"
+            errorCount++
         }
     }
 
@@ -182,6 +233,7 @@ private fun LivePlayer(api: TvhApi, startUuid: String, onExit: () -> Unit) {
             }
             override fun onTracksChanged(t: Tracks) { tracks = t }
             override fun onPlaybackStateChanged(state: Int) {
+                buffering = state == Player.STATE_BUFFERING
                 when (state) {
                     Player.STATE_IDLE, Player.STATE_BUFFERING -> Unit
                     Player.STATE_READY -> { errorText = null; retries = 0 }
@@ -236,8 +288,9 @@ private fun LivePlayer(api: TvhApi, startUuid: String, onExit: () -> Unit) {
     LaunchedEffect(errorCount, currentUuid, tuneNonce, stopped, errorText) {
         if (!stopped && errorText != null && retries < 3) {
             delay(2500)
+            if (player.playbackState == Player.STATE_READY) return@LaunchedEffect
             retries++
-            tune(currentUuid)
+            tune(currentUuid, retry = true)
         }
     }
 
@@ -386,7 +439,14 @@ private fun LivePlayer(api: TvhApi, startUuid: String, onExit: () -> Unit) {
                 }
             }
         }
-        val problem = errorText ?: serverStatus
+        if (source == LiveSource.SATELLITE && errorText == null) {
+            Text(
+                if (offline) "Direct satellite • Live only" else "Direct satellite • Retry Tvheadend on next channel change",
+                color = Color(0xFFFFC857),
+                modifier = Modifier.align(Alignment.TopStart).padding(24.dp).background(Color.Black.copy(alpha = 0.8f)).padding(8.dp),
+            )
+        }
+        val problem = errorText ?: serverStatus.takeIf { source == LiveSource.HTSP }
         problem?.let {
             ErrorBanner(it + if (errorText != null && retries < 3) "\nRetrying…" else "", Modifier.align(Alignment.Center))
         }

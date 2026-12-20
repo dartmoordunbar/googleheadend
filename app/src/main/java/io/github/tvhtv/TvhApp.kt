@@ -30,7 +30,7 @@ class TvhApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         settings = SettingsStore(this)
-        repo = TvhRepository(settings, appScope)
+        repo = TvhRepository(settings, appScope, noBackupFilesDir)
         htsp = HtspManager(settings)
         LegacyCleanup.run(this)
         Reminders.rescheduleAll(this)

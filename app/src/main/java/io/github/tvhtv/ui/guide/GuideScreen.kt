@@ -78,7 +78,6 @@ import kotlinx.coroutines.launch
 
 private const val SLOT = 1800L          // 30 minutes
 private const val WINDOW = 4 * SLOT     // 2 hours visible
-private const val HORIZON = 36 * 3600L  // how far ahead the guide is loaded
 private val HEADER_W = 220.dp
 private val ROW_H = 60.dp
 
@@ -119,6 +118,7 @@ fun GuideScreen(
         return
     }
 
+    val horizon = if (api?.config?.satellite.isNullOrBlank()) 36 * 3600L else 7 * 86400L
     val nowFloor = remember { floorSlot(nowSec()) }
     var windowStart by remember { mutableLongStateOf(nowFloor) }
     val initialRow = remember { channels.indexOfFirst { it.uuid == initialChannelUuid }.coerceAtLeast(0) }
@@ -176,7 +176,7 @@ fun GuideScreen(
                 val anchor = selected?.start ?: cursor
                 val next = rowEvents.firstOrNull { it.start > anchor }
                 if (next != null) moveCursorTo(next.start)
-                else if (windowStart + WINDOW < nowFloor + HORIZON) { windowStart += SLOT; cursor = maxOf(cursor, windowStart) }
+                else if (windowStart + WINDOW < nowFloor + horizon) { windowStart += SLOT; cursor = maxOf(cursor, windowStart) }
                 true
             }
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {

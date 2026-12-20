@@ -60,6 +60,31 @@ class TvhApi(val config: ServerConfig) {
 
     suspend fun serverInfo(): ServerInfo = json.decodeFromString(post("api/serverinfo"))
 
+    suspend fun satelliteServices(channels: List<Channel>): Map<String, SatelliteService> =
+        withContext(Dispatchers.IO) {
+            val params = mapOf("limit" to "100000", "start" to "0")
+            val services = grid<JsonObject>("api/mpegts/service/grid", params)
+            val muxes = grid<JsonObject>("api/mpegts/mux/grid", params)
+            satelliteMap(channels, services.entries, muxes.entries)
+        }
+
+    private val healthClient = client.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
+
+    suspend fun reachable(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            healthClient.newCall(Request.Builder().url(config.baseUrl + "api/serverinfo").build())
+                .execute().use { response ->
+                    // A restricted API account can still be allowed to stream over HTSP.
+                    response.code == 401 || response.code == 403 ||
+                        (response.isSuccessful && json.decodeFromString<ServerInfo>(response.body.string()).apiVersion > 0)
+                }
+        } catch (_: java.io.IOException) {
+            false
+        } catch (_: kotlinx.serialization.SerializationException) {
+            false
+        }
+    }
+
     suspend fun channels(): List<Channel> =
         grid<Channel>("api/channel/grid", mapOf("start" to "0", "limit" to "100000")).entries
             .filter { it.enabled }

@@ -28,6 +28,25 @@ Kotlin · Jetpack Compose for TV · Media3/ExoPlayer · tvheadend HTSP + HTTP AP
 - Stream profile `pass` (default) sends the broadcast unchanged. Choose a transcoding profile
   (e.g. `webtv-h264-aac-mpegts`) in the app's Settings for slow links.
 
+## Direct satellite backup
+
+With Tvheadend online, open **Settings → Satellite backup**. Enter the DIGIBIT
+minisatip host (HTTP port 8080 by default), select **Save & enable**, then check
+the mapped channel count. The supplied setup defaults to `192.168.0.137:8080`
+when Tvheadend is `192.168.0.5`. Use **Disable** to turn off direct tuning.
+
+**Sync channels** reads Tvheadend’s MPEG-TS service and multiplex grids. These
+may require additional API permissions. A successful sync is needed before the
+first outage. **Test satellite backup** briefly tunes the first mapped channel
+and checks for programme packets. It does not change server settings.
+
+The TV needs a route to the tuner independent of the failed server. Direct mode
+uses free-to-air DVB-S/S2 services on satellite source 1 and leaves tuner
+allocation to minisatip. It requires broadcast bandwidth and decoder support.
+The app caches the lineup and up to seven days of listings. During an outage
+there is no transcoding, DVR or timeshift. The foreground app checks Tvheadend
+every 30 seconds and tries it again on the next tune after recovery.
+
 ## Build
 
 Requires JDK 21 and the Android SDK (platform `android-37.1`).

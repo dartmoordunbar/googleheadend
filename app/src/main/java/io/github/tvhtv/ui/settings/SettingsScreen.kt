@@ -30,6 +30,7 @@ import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
+import io.github.tvhtv.data.Satellite
 import io.github.tvhtv.BuildConfig
 import io.github.tvhtv.app
 import io.github.tvhtv.ui.dpadFocusEscape
@@ -97,6 +98,8 @@ fun SettingsScreen(onEditServer: () -> Unit) {
 
 
         Spacer(Modifier.height(8.dp))
+        SatelliteSettings(config?.satellite.orEmpty())
+        Spacer(Modifier.height(8.dp))
         Section("Updates")
         val savedUrl by app.settings.updateUrl.collectAsState(initial = "")
         var urlField by remember(savedUrl) { mutableStateOf(savedUrl) }
@@ -138,4 +141,62 @@ fun SettingsScreen(onEditServer: () -> Unit) {
 @Composable
 private fun Section(title: String) {
     Text(title, style = MaterialTheme.typography.titleMedium)
+}
+
+@Composable
+private fun SatelliteSettings(saved: String) {
+    val app = LocalContext.current.app
+    val scope = rememberCoroutineScope()
+    val status by app.repo.backupStatus.collectAsState()
+    var address by remember(saved) { mutableStateOf(saved) }
+    var result by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val valid = Satellite.endpoint(address.trim()) != null
+    val enabled = saved.isNotEmpty()
+    Section("Satellite backup")
+    Text(if (enabled) "Automatic fallback • $status" else "Off • Enter a minisatip host to enable fallback")
+    Text("Uses a free tuner on source 1. Live channels only, without recording or rewind.", style = MaterialTheme.typography.bodySmall)
+    androidx.compose.material3.OutlinedTextField(
+        value = address, onValueChange = { address = it; result = "" }, singleLine = true,
+        label = { androidx.compose.material3.Text("DIGIBIT host or host:port (default 8080)") },
+        modifier = Modifier.width(520.dp).dpadFocusEscape(),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(enabled = valid && !busy, onClick = {
+            scope.launch {
+                app.settings.setSatellite(address)
+                result = "Saved. Channel sync requires Tvheadend service access."
+            }
+        }) { Text("Save & enable") }
+        Button(enabled = enabled && !busy, onClick = {
+            scope.launch { app.settings.setSatellite(""); result = "" }
+        }) { Text("Disable") }
+        Button(enabled = enabled && !busy, onClick = {
+            scope.launch {
+                busy = true
+                result = "Refreshing channels…"
+                try {
+                    app.repo.sync(app.repo.requireApi())
+                    result = ""
+                } catch (e: Exception) {
+                    result = "Could not sync. ${e.message}"
+                } finally { busy = false }
+            }
+        }) { Text("Sync channels") }
+        Button(enabled = valid && !busy, onClick = {
+            scope.launch {
+                busy = true
+                try {
+                    val ch = app.repo.channels.value.firstOrNull { app.repo.service(it.uuid) != null }
+                        ?: error("Sync channels with Tvheadend first.")
+                    result = "Testing ${ch.name}…"
+                    Satellite.test(address.trim(), checkNotNull(app.repo.service(ch.uuid)))
+                    result = "Received ${ch.name} directly from the tuner."
+                } catch (e: Exception) {
+                    result = "Test failed. ${e.message ?: "No satellite data"}"
+                } finally { busy = false }
+            }
+        }) { Text("Test satellite backup") }
+    }
+    if (result.isNotBlank()) Text(result, style = MaterialTheme.typography.bodySmall)
 }
