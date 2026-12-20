@@ -77,14 +77,28 @@ done
 
 ## Releases and self-update
 
-Releases are built locally: `tools/release-github.sh X.Y.Z` builds a signed APK and publishes
-a GitHub release `vX.Y.Z` containing `live-tv.apk` and `update.json`
-(versionCode = X·10000 + Y·100 + Z). Commit and push `main` first.
+Push the tested commit to `main` first. Check the latest version with
+`gh release view --json tagName`. Choose a higher, unused version and keep
+the minor and patch numbers below 100. The version code is X·10000 + Y·100 + Z.
+
+For example, to publish 0.3.10 from the current remote main branch, run
+
+```sh
+git fetch origin main
+git tag v0.3.10 origin/main
+git push origin refs/tags/v0.3.10
+```
+
+Watch **Actions → Release** on GitHub. The workflow uses the repository secret
+`KEYSTORE_BASE64`, checks the APK against the v0.3.8 signing certificate, then
+publishes `live-tv.apk` and `update.json`. Confirm both downloads with
+`gh release view v0.3.10`. If a runner fails transiently, rerun the failed job
+from Actions. Keep published tags unchanged.
 
 In the app, **Settings → Updates → Update URL**:
 
 ```
-https://github.com/<owner>/<repo>/releases/latest/download/update.json
+https://github.com/dartmoordunbar/googleheadend/releases/latest/download/update.json
 ```
 
 The app checks on start and offers **Download & install**. Alternatively
@@ -96,7 +110,8 @@ file server.
 Updates only install if they're signed with the same key as the installed app. The key is
 **not** in this repository:
 
-- Locally: `keystore/live-tv.keystore` (git-ignored). **Back it up.**
+For a local release, `tools/release-github.sh X.Y.Z` requires the original
+`keystore/live-tv.keystore` (git-ignored). Keep a secure backup.
 
 Without the key, release builds fall back to the debug key and can't update existing installs.
 
