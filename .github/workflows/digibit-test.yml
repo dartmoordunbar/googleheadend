@@ -18,6 +18,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Give the test app a separate install ID
         run: sed -i '/buildTypes {/a\        getByName("debug") { applicationIdSuffix = ".digibit" }' app/build.gradle.kts
+      - name: Isolate the poster provider
+        run: sed -i s/io.github.tvhtv.posters/io.github.tvhtv.digibit.posters/g app/src/main/AndroidManifest.xml
       - run: bash gradlew testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
