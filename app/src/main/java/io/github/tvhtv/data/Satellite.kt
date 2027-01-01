@@ -92,7 +92,7 @@ object Satellite {
         }
     }
 
-    private fun <T> read(url: String, parse: (BufferedSource) -> T): T =
+    internal fun <T> read(url: String, parse: (BufferedSource) -> T): T =
         probe.newCall(Request.Builder().url(url).build()).execute().use {
             if (!it.isSuccessful) throw IOException("Satellite HTTP ${it.code} — check tuner availability")
             parse(it.body.source())
@@ -110,7 +110,7 @@ internal fun <T : Any> BufferedSource.table(pid: Int, parse: (ByteArray) -> T?):
     var next = -1
     repeat(4096) {
         val p = readByteArray(188)
-        if (p.u(0) != 0x47) throw IOException("Expected MPEG-TS from minisatip")
+        if (p.u(0) != 0x47) throw IOException("Expected MPEG-TS from tuner, check HTTP port")
         if (p.pid(1) != pid || p.u(3) and 16 == 0) return@repeat
         var offset = if (p.u(3) and 32 != 0) 5 + p.u(4) else 4
         if (offset >= 188) return@repeat
