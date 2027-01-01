@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun SettingsScreen(onEditServer: () -> Unit) {
+fun SettingsScreen(diagnostics: () -> Unit, onEditServer: () -> Unit) {
     val context = LocalContext.current
     val app = context.app
     val scope = rememberCoroutineScope()
@@ -107,6 +107,7 @@ fun SettingsScreen(onEditServer: () -> Unit) {
 
 
         Spacer(Modifier.height(8.dp))
+        Button(onClick = diagnostics) { Text("Satellite diagnostics") }
         SatelliteSettings(config?.satellite.orEmpty())
         Spacer(Modifier.height(8.dp))
         Section("Updates")
@@ -211,7 +212,7 @@ private fun SatelliteSettings(saved: String) {
 }
 
 @Composable
-private fun SettingsField(
+internal fun SettingsField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,

@@ -36,7 +36,7 @@ import io.github.tvhtv.data.TvhApi
 import kotlinx.coroutines.launch
 
 @Composable
-fun SetupScreen(onDone: () -> Unit) {
+fun SetupScreen(diagnostics: () -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
     val app = context.app
     val scope = rememberCoroutineScope()
@@ -131,8 +131,11 @@ fun SetupScreen(onDone: () -> Unit) {
             Text("Use HTTPS")
         }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = { if (!busy) testAndSave() }, enabled = !busy) {
-            Text(if (busy) "Connecting…" else "Test & save")
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Button(onClick = diagnostics, enabled = !busy) { Text("Satellite diagnostics") }
+            Button(onClick = { if (!busy) testAndSave() }, enabled = !busy) {
+                Text(if (busy) "Connecting…" else "Test & save")
+            }
         }
         status?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
     }
