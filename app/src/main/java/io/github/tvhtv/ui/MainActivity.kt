@@ -140,8 +140,9 @@ private fun AppNav(pendingLink: Uri?, onLinkHandled: () -> Unit, coldStart: Bool
     }
 
     NavHost(nav, startDestination = startRoute) {
+        composable("diagnostics") { io.github.tvhtv.ui.settings.Diagnostics() }
         composable(Routes.SETUP) {
-            SetupScreen(onDone = {
+            SetupScreen(diagnostics = { nav.navigate("diagnostics") }, onDone = {
                 nav.navigate(Routes.MAIN) { popUpTo(nav.graph.id) { inclusive = true } }
             })
         }
@@ -156,7 +157,7 @@ private fun AppNav(pendingLink: Uri?, onLinkHandled: () -> Unit, coldStart: Bool
         }
         composable(Routes.SETTINGS) {
             Box(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp)) {
-                SettingsScreen(onEditServer = { nav.navigate(Routes.SETUP) })
+                SettingsScreen(diagnostics = { nav.navigate("diagnostics") }, onEditServer = { nav.navigate(Routes.SETUP) })
             }
         }
         composable(Routes.LIVE) { entry ->
